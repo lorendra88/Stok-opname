@@ -37,7 +37,7 @@ const cache=(g,d)=>{try{localStorage['d_'+g]=JSON.stringify(d);}catch(e){}};
 const box=()=>JSON.parse(localStorage.antre||'[]');
 let sending=false;
 function badge(err){const el=$('#antre');if(!el)return;const n=box().filter(x=>x.user===S.username).length;el.textContent=n?`${n} belum terkirim${err?' ('+err+')':''}`:'Semua terkirim';}
-function simpan(o){try{localStorage.antre=JSON.stringify([...box(),{...o,user:S.username,waktu:new Date().toISOString()}]);}catch(e){say('Gagal menyimpan, memori penuh');return false;}
+function simpan(o){const it=items().find(x=>x.sku===o.sku&&x.rak===o.rak);o.onhand=it?it.on:0;try{localStorage.antre=JSON.stringify([...box(),{...o,user:S.username,waktu:new Date().toISOString()}]);}catch(e){say('Gagal menyimpan, memori penuh');return false;}
  list();badge();say(`Tersimpan: ${o.sku} di ${o.rak} = ${o.qty}`);sync();return true;}
 async function sync(){if(sending||!S||!navigator.onLine)return;sending=true;let n=0,err='';
  try{for(const x of box().filter(x=>x.user===S.username)){
@@ -52,7 +52,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 function items(){const m=new Map,get=(sku,rak)=>{const k=sku+'|'+rak;if(!m.has(k))m.set(k,{k,sku:String(sku),rak:String(rak),on:0,akt:0,h:[]});return m.get(k);};
  D.stok.forEach(x=>get(x.sku,x.rak).on+=Number(x.onhand));
  const ada=new Set(D.hitung.map(x=>x.id));D.hitung.concat(box().filter(x=>x.gudang===gud&&!ada.has(x.id)).map(x=>({...x,username:x.user,status:'AKTIF',catatan:'belum terkirim',antre:true}))).forEach(x=>{const i=get(x.sku,x.rak);i.h.push(x);if(x.status==='AKTIF')i.akt+=Number(x.qty);});
- return[...m.values()].map(i=>{i.n=i.h.some(x=>x.status==='AKTIF');const d=i.akt-i.on;i.st=!i.n?'belum':d<0?'missing':d>0?'over':'cocok';return i;});}
+ return[...m.values()].map(i=>{const kunci=i.h.filter(x=>x.status==='AKTIF'&&x.onhand!==undefined&&x.onhand!=='').sort((a,b)=>new Date(a.waktu)-new Date(b.waktu))[0];if(kunci)i.on=Number(kunci.onhand);i.n=i.h.some(x=>x.status==='AKTIF');const d=i.akt-i.on;i.st=!i.n?'belum':d<0?'missing':d>0?'over':'cocok';return i;});}
 const label=i=>i.st==='belum'?'Belum dihitung':i.st==='cocok'?'<b class="k">Cocok</b>':i.st==='over'?`<b class="o">OVER ${i.akt-i.on}</b>`:`<b class="m">MISSING ${i.on-i.akt}</b>`;
 function render(){const u=S.user,adm=u.role==='admin';
  app.innerHTML=`<div class="bar"><b>${esc(u.nama)} (${esc(u.role)})</b><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${opts(G,gud)}</select><button data-a="reload">Muat ulang</button>${adm?'<button data-a="tab">'+(tab==='admin'?'Opname':'Admin')+'</button>':''}<button data-a="pw">${tab==='pass'?'Kembali':'Ganti password'}</button><button data-a="out">Keluar</button><small id="antre"></small></div><div id="body"></div>`;
