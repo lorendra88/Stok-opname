@@ -9,37 +9,56 @@ button{background:var(--a);color:var(--c);border:0;cursor:pointer}button:disable
 .card{background:var(--c);border:1px solid var(--l);border-radius:12px;padding:12px;overflow-wrap:anywhere}.card input{width:100px}
 .m{color:#d33}.o{color:#c77700}.k{color:#269457}small{opacity:.7}#msg{position:sticky;top:0;background:var(--c);color:var(--a)}
 .f{position:relative;flex:1 1 200px}.f input,.card .f input,#in input{width:100%}.sug{position:absolute;z-index:5;left:0;right:0;max-height:240px;overflow:auto;background:var(--c);border-radius:8px}.sug div{padding:12px;border:1px solid var(--l);cursor:pointer}
-</style>#app>.bar:first-child{position:sticky;top:0;z-index:10;background:var(--bg);margin:0;padding:8px 0}#msg{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:20;text-align:center}
-</head><body><main><div id="msg"></div><div id="app"></div></main><script>
+#app>.bar:first-child{position:sticky;top:0;z-index:10;background:var(--bg);margin:0;padding:8px 0}#msg{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:20;text-align:center}
+</style></head><body><main><div id="msg"></div><div id="app"></div></main><script>
 // GANTI dengan URL Web App Apps Script (akhiran /exec)
 const API='https://script.google.com/macros/s/AKfycbyU8J4UuH0NEdtqutCsWIkHxnq0b53xZoVny6zVCcQ4JZGhBO4u8CizmtO4swnr2VMYbQ/exec';
 const G=['TM','21','SBY'],$=s=>document.querySelector(s),app=$('#app');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let S=JSON.parse(sessionStorage.s||'null'),D={stok:[],hitung:[]},gud,tab='opname',q='',f='',lim=40,open='',busy=false,tgl='',nid,U=[];
+let S=JSON.parse(localStorage.s||'null'),D={stok:[],hitung:[]},gud,tab='opname',q='',f='',lim=40,open='',busy=false,tgl='',nid,U=[];
 const say=t=>$('#msg').textContent=t||'';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
 const opts=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('');
 async function api(action,data={}){
  if(busy)throw 0;busy=true;say('Memproses…');
- try{const r=await(await fetch(API,{method:'POST',body:JSON.stringify({action,token:S&&S.token,...data})})).json();
+ try{const r=await(await fetch(API,{method:'POST',signal:AbortSignal.timeout(45000),body:JSON.stringify({action,token:S&&S.token,...data})})).json();
   if(!r.ok){if(r.error==='SESI_HABIS'){logout();throw new Error('Sesi habis, login lagi');}throw new Error(r.error);}
   say();return r;}
- catch(e){say(e.message);throw e;}finally{busy=false;}
+ catch(e){if(e.name==='TypeError'||e.name==='TimeoutError')e=new Error('Tidak ada sinyal');say(e.message);throw e;}finally{busy=false;}
 }
-function logout(){S=null;tab='opname';sessionStorage.clear();login();}
+function logout(){S=null;tab='opname';localStorage.removeItem('s');login();}
 function login(){app.innerHTML=`<h2>Stok Opname WOW Lady</h2><form class="bar" id="f"><input id="u" placeholder="Username" required><input id="p" type="password" placeholder="Password" required><button>Masuk</button></form>`;
- $('#f').onsubmit=async e=>{e.preventDefault();S=null;const r=await api('login',{username:$('#u').value,password:$('#p').value});S=r;sessionStorage.s=JSON.stringify(r);start();};}
+ $('#f').onsubmit=async e=>{e.preventDefault();S=null;const r=await api('login',{username:$('#u').value,password:$('#p').value});S=r;r.username=$('#u').value.trim().toLowerCase();localStorage.s=JSON.stringify(r);start();};}
 async function start(){const u=S.user;gud=u.role==='admin'||u.gudang==='ALL'?G[1]:u.gudang;await load();}
-async function load(){D=await api('data',{gudang:gud});render();}
+async function load(){const g=gud;
+ try{D=await api('data',{gudang:g});cache(g,D);}catch(e){if(!S)return;D=JSON.parse(localStorage['d_'+g]||'{"stok":[],"hitung":[]}');say(D.stok.length?'Offline: memakai data terakhir':'Belum ada data tersimpan, butuh sinyal');}
+ render();sync();}
+const cache=(g,d)=>{try{localStorage['d_'+g]=JSON.stringify(d);}catch(e){}};
+const box=()=>JSON.parse(localStorage.antre||'[]');
+let sending=false;
+function badge(err){const el=$('#antre');if(!el)return;const n=box().filter(x=>x.user===S.username).length;el.textContent=n?`${n} belum terkirim${err?' ('+err+')':''}`:'Semua terkirim';}
+function simpan(o){try{localStorage.antre=JSON.stringify([...box(),{...o,user:S.username,waktu:new Date().toISOString()}]);}catch(e){say('Gagal menyimpan, memori penuh');return false;}
+ list();badge();say(`Tersimpan: ${o.sku} di ${o.rak} = ${o.qty}`);sync();return true;}
+async function sync(){if(sending||!S||!navigator.onLine)return;sending=true;let n=0,err='';
+ try{for(const x of box().filter(x=>x.user===S.username)){
+  const r=await(await fetch(API,{method:'POST',signal:AbortSignal.timeout(45000),body:JSON.stringify({...x,action:'hitung',token:S.token})})).json();
+  if(r.ok){localStorage.antre=JSON.stringify(box().filter(y=>y.id!==x.id));n++;badge();}
+  else if(r.error==='SESI_HABIS'){logout();say('Login lagi untuk mengirim data yang tertunda');break;}
+  else err=r.error;}
+  if(n&&S){const g=gud,d=await api('data',{gudang:g});cache(g,d);if(g===gud){D=d;if($('#list')&&!$('#list').contains(document.activeElement))list();}}
+ }catch(e){}finally{sending=false;if(S)badge(err);}}
+addEventListener('online',sync);setInterval(sync,30000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 function items(){const m=new Map,get=(sku,rak)=>{const k=sku+'|'+rak;if(!m.has(k))m.set(k,{k,sku:String(sku),rak:String(rak),on:0,akt:0,h:[]});return m.get(k);};
  D.stok.forEach(x=>get(x.sku,x.rak).on+=Number(x.onhand));
- D.hitung.forEach(x=>{const i=get(x.sku,x.rak);i.h.push(x);if(x.status==='AKTIF')i.akt+=Number(x.qty);});
+ const ada=new Set(D.hitung.map(x=>x.id));D.hitung.concat(box().filter(x=>x.gudang===gud&&!ada.has(x.id)).map(x=>({...x,username:x.user,status:'AKTIF',catatan:'belum terkirim',antre:true}))).forEach(x=>{const i=get(x.sku,x.rak);i.h.push(x);if(x.status==='AKTIF')i.akt+=Number(x.qty);});
  return[...m.values()].map(i=>{i.n=i.h.some(x=>x.status==='AKTIF');const d=i.akt-i.on;i.st=!i.n?'belum':d<0?'missing':d>0?'over':'cocok';return i;});}
 const label=i=>i.st==='belum'?'Belum dihitung':i.st==='cocok'?'<b class="k">Cocok</b>':i.st==='over'?`<b class="o">OVER ${i.akt-i.on}</b>`:`<b class="m">MISSING ${i.on-i.akt}</b>`;
 function render(){const u=S.user,adm=u.role==='admin';
- app.innerHTML=`<div class="bar"><b>${esc(u.nama)} (${esc(u.role)})</b><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${opts(G,gud)}</select><button data-a="reload">Muat ulang</button>${adm?'<button data-a="tab">'+(tab==='admin'?'Opname':'Admin')+'</button>':''}<button data-a="pw">${tab==='pass'?'Kembali':'Ganti password'}</button><button data-a="out">Keluar</button></div><div id="body"></div>`;
+ app.innerHTML=`<div class="bar"><b>${esc(u.nama)} (${esc(u.role)})</b><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${opts(G,gud)}</select><button data-a="reload">Muat ulang</button>${adm?'<button data-a="tab">'+(tab==='admin'?'Opname':'Admin')+'</button>':''}<button data-a="pw">${tab==='pass'?'Kembali':'Ganti password'}</button><button data-a="out">Keluar</button><small id="antre"></small></div><div id="body"></div>`;
  $('#g').onchange=e=>{gud=e.target.value;open='';load().then(()=>tab==='admin'&&adminView());};
  if(tab==='admin')return adminView();
+ badge();
  if(tab==='pass')return passView();
  nid=uid();$('#body').innerHTML=`<div class="card" id="in"><b>Isi hitungan</b> <small>Tanggal & jam tercatat otomatis</small><div class="bar">${[['isku','SKU'],['irak','No Rak'],['iqty','Qty aktual']].map(([i,n])=>`<label class="f">${n}<input id="${i}" autocomplete="off" ${i==='iqty'?'type="number" min="0" inputmode="numeric"':''}><div class="sug"></div></label>`).join('')}</div><button data-a="add">Simpan</button></div><div class="bar"><label>Dikerjakan tanggal <input type="date" id="tg" value="${tgl}"></label><input id="q" placeholder="Cari SKU / rak" value="${esc(q)}"><select id="fl"><option value="">Semua status</option>${opts(['belum','missing','over','cocok'],f)}</select><button data-a="csv">Download CSV</button></div><div id="list"></div>`;
  sug('isku','sku','irak','rak');sug('irak','rak','isku','sku');$('#tg').onchange=e=>{tgl=e.target.value;lim=40;list();};
@@ -57,7 +76,7 @@ function passView(){$('#body').innerHTML=`<form class="card bar" id="pf"><b>Gant
 function list(){const all=items(),t=q.toLowerCase(),a=all.filter(i=>(i.sku+' '+i.rak).toLowerCase().includes(t)&&(!f||i.st===f)&&(!tgl||i.h.some(x=>x.status==='AKTIF'&&day(x.waktu)===tgl)));
  const tot={};all.forEach(i=>{const x=tot[i.sku]||(tot[i.sku]=[0,0,0]);x[0]+=i.on;x[1]+=i.akt;x[2]++;});
  $('#list').innerHTML=`<p>${all.filter(i=>i.n).length}/${all.length} lokasi sudah dihitung</p><div class="grid">${a.slice(0,lim).map(i=>`<div class="card" data-k="${esc(i.k)}"><b>${esc(i.sku)}</b><br>Rak ${esc(i.rak)}<br>On hand ${i.on} · Aktual ${i.n?i.akt:'-'} · ${label(i)}
- ${tot[i.sku][2]>1?`<br><small>Total SKU di ${tot[i.sku][2]} rak: on hand ${tot[i.sku][0]}, aktual ${tot[i.sku][1]}</small>`:''}${i.n?`<br><small>Terakhir dihitung ${when(last(i).waktu)} oleh ${esc(last(i).username)}</small>`:''}<br><button data-a="open">Isi / riwayat</button>${open===i.k?`<div class="bar"><input class="qty" type="number" min="0" inputmode="numeric" placeholder="Qty"><input class="rak" value="${esc(i.rak)}"><button data-a="save" data-id="${uid()}">Simpan</button></div><small>Tiap simpan menambah hitungan. Ganti rak jika barang ada di lokasi lain.</small>${i.h.map(h=>`<p><small>${esc(when(h.waktu))} · ${esc(h.username)} · <b>${esc(h.qty)}</b> ${esc(h.status)} ${esc(h.catatan)}</small>${S.user.role!=='user'&&h.status==='AKTIF'?` <button data-a="edit" data-id="${esc(h.id)}">Ubah</button> <button data-a="del" data-id="${esc(h.id)}">Hapus</button>`:''}</p>`).join('')}`:''}</div>`).join('')}</div>${a.length>lim?'<button data-a="more">Tampilkan lagi</button>':''}`;}
+ ${tot[i.sku][2]>1?`<br><small>Total SKU di ${tot[i.sku][2]} rak: on hand ${tot[i.sku][0]}, aktual ${tot[i.sku][1]}</small>`:''}${i.n?`<br><small>Terakhir dihitung ${when(last(i).waktu)} oleh ${esc(last(i).username)}</small>`:''}<br><button data-a="open">Isi / riwayat</button>${open===i.k?`<div class="bar"><input class="qty" type="number" min="0" inputmode="numeric" placeholder="Qty"><input class="rak" value="${esc(i.rak)}"><button data-a="save" data-id="${uid()}">Simpan</button></div><small>Tiap simpan menambah hitungan. Ganti rak jika barang ada di lokasi lain.</small>${i.h.map(h=>`<p><small>${esc(when(h.waktu))} · ${esc(h.username)} · <b>${esc(h.qty)}</b> ${esc(h.status)} ${esc(h.catatan)}</small>${S.user.role!=='user'&&h.status==='AKTIF'&&!h.antre?` <button data-a="edit" data-id="${esc(h.id)}">Ubah</button> <button data-a="del" data-id="${esc(h.id)}">Hapus</button>`:''}</p>`).join('')}`:''}</div>`).join('')}</div>${a.length>lim?'<button data-a="more">Tampilkan lagi</button>':''}`;}
 function parseCSV(t){const d=t.split('\n')[0].includes(';')?';':',',out=[[]];let c='',quo=false;
  for(let i=0;i<t.length;i++){const x=t[i];if(quo){if(x==='"'){if(t[i+1]==='"'){c+=x;i++;}else quo=false;}else c+=x;}
  else if(x==='"')quo=true;else if(x===d){out.at(-1).push(c);c='';}else if(x==='\n'){out.at(-1).push(c);c='';out.push([]);}else if(x!=='\r')c+=x;}
@@ -80,15 +99,17 @@ async function add(){const v=i=>$('#'+i).value.trim(),sku=v('isku').toUpperCase(
  if(!sku||!rak||qty==='')return say('Isi SKU, rak, dan qty');
  const all=items(),m=all.find(i=>i.sku.toUpperCase()===sku);
  if(!m&&!confirm(`SKU ${sku} tidak ada di data. Tetap simpan?`))return;
- await api('hitung',{id:nid,gudang:gud,sku:m?m.sku:sku,rak,qty});nid=uid();await load();say(`Tersimpan: ${sku} di ${rak} = ${qty}`);}
+ if(!/^\d+$/.test(qty))return say('Qty harus angka bulat');
+ if(simpan({id:nid,gudang:gud,sku:m?m.sku:sku,rak,qty})){nid=uid();$('#iqty').value='';}}
 app.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,card=b.closest('[data-k]'),id=b.dataset.id;
- if(a==='out')logout();if(a==='pw'){tab=tab==='pass'?'opname':'pass';render();}
+ if(a==='out'&&(!box().length&&navigator.onLine||confirm('Untuk login lagi perlu sinyal. Tetap keluar?')))logout();if(a==='pw'){tab=tab==='pass'?'opname':'pass';render();}
  if(a==='pick'){const u=U.find(x=>String(x.username)===id),f=$('#uf');['username','nama','role','gudang','aktif'].forEach(k=>f[k].value=u[k]);f.password.value='';f.scrollIntoView();}if(a==='reload')load();if(a==='more'){lim+=40;list();}
  if(a==='tab'){tab=tab==='admin'?'opname':'admin';render();}
  if(a==='open'){open=open===card.dataset.k?'':card.dataset.k;list();}
  if(a==='add')add();
  if(a==='save'){const i=items().find(x=>x.k===card.dataset.k),qty=card.querySelector('.qty').value;if(qty==='')return say('Isi qty dulu');
-  await api('hitung',{id,gudang:gud,sku:i.sku,rak:card.querySelector('.rak').value,qty});await load();say('Tersimpan');}
+  const rak=card.querySelector('.rak').value.trim().toUpperCase();if(!rak||!/^\d+$/.test(qty))return say('Rak wajib, qty angka bulat');
+  simpan({id,gudang:gud,sku:i.sku,rak,qty});}
  if(a==='edit'){const qty=prompt('Qty yang benar');if(qty){await api('koreksi',{id,qty});load();}}
  if(a==='del'&&confirm('Batalkan hitungan ini?')){await api('koreksi',{id,hapus:true});load();}
  if(a==='new'&&confirm(`Arsipkan semua hitungan gudang ${gud}?`)){await api('baru',{gudang:gud});await load();adminView();}
