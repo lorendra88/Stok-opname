@@ -14,7 +14,7 @@ button{background:var(--a);color:var(--c);border:0;cursor:pointer}button:disable
 const API='https://script.google.com/macros/s/AKfycbyU8J4UuH0NEdtqutCsWIkHxnq0b53xZoVny6zVCcQ4JZGhBO4u8CizmtO4swnr2VMYbQ/exec';
 const G=['TM','21','SBY'],$=s=>document.querySelector(s),app=$('#app');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let S=JSON.parse(sessionStorage.s||'null'),D={stok:[],hitung:[]},gud,tab='opname',q='',f='',lim=40,open='',busy=false,tgl='',nid;
+let S=JSON.parse(sessionStorage.s||'null'),D={stok:[],hitung:[]},gud,tab='opname',q='',f='',lim=40,open='',busy=false,tgl='',nid,U=[];
 const say=t=>$('#msg').textContent=t||'';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
 const opts=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('');
@@ -25,7 +25,7 @@ async function api(action,data={}){
   say();return r;}
  catch(e){say(e.message);throw e;}finally{busy=false;}
 }
-function logout(){S=null;sessionStorage.clear();login();}
+function logout(){S=null;tab='opname';sessionStorage.clear();login();}
 function login(){app.innerHTML=`<h2>Stok Opname WOW Lady</h2><form class="bar" id="f"><input id="u" placeholder="Username" required><input id="p" type="password" placeholder="Password" required><button>Masuk</button></form>`;
  $('#f').onsubmit=async e=>{e.preventDefault();S=null;const r=await api('login',{username:$('#u').value,password:$('#p').value});S=r;sessionStorage.s=JSON.stringify(r);start();};}
 async function start(){const u=S.user;gud=u.role==='admin'||u.gudang==='ALL'?G[1]:u.gudang;await load();}
@@ -36,9 +36,10 @@ function items(){const m=new Map,get=(sku,rak)=>{const k=sku+'|'+rak;if(!m.has(k
  return[...m.values()].map(i=>{i.n=i.h.some(x=>x.status==='AKTIF');const d=i.akt-i.on;i.st=!i.n?'belum':d<0?'missing':d>0?'over':'cocok';return i;});}
 const label=i=>i.st==='belum'?'Belum dihitung':i.st==='cocok'?'<b class="k">Cocok</b>':i.st==='over'?`<b class="o">OVER ${i.akt-i.on}</b>`:`<b class="m">MISSING ${i.on-i.akt}</b>`;
 function render(){const u=S.user,adm=u.role==='admin';
- app.innerHTML=`<div class="bar"><b>${esc(u.nama)} (${esc(u.role)})</b><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${opts(G,gud)}</select><button data-a="reload">Muat ulang</button>${adm?'<button data-a="tab">'+(tab==='admin'?'Opname':'Admin')+'</button>':''}<button data-a="out">Keluar</button></div><div id="body"></div>`;
+ app.innerHTML=`<div class="bar"><b>${esc(u.nama)} (${esc(u.role)})</b><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${opts(G,gud)}</select><button data-a="reload">Muat ulang</button>${adm?'<button data-a="tab">'+(tab==='admin'?'Opname':'Admin')+'</button>':''}<button data-a="pw">${tab==='pass'?'Kembali':'Ganti password'}</button><button data-a="out">Keluar</button></div><div id="body"></div>`;
  $('#g').onchange=e=>{gud=e.target.value;open='';load().then(()=>tab==='admin'&&adminView());};
  if(tab==='admin')return adminView();
+ if(tab==='pass')return passView();
  nid=uid();$('#body').innerHTML=`<div class="card" id="in"><b>Isi hitungan</b> <small>Tanggal & jam tercatat otomatis</small><div class="bar">${[['isku','SKU'],['irak','No Rak'],['iqty','Qty aktual']].map(([i,n])=>`<label class="f">${n}<input id="${i}" autocomplete="off" ${i==='iqty'?'type="number" min="0" inputmode="numeric"':''}><div class="sug"></div></label>`).join('')}</div><button data-a="add">Simpan</button></div><div class="bar"><label>Dikerjakan tanggal <input type="date" id="tg" value="${tgl}"></label><input id="q" placeholder="Cari SKU / rak" value="${esc(q)}"><select id="fl"><option value="">Semua status</option>${opts(['belum','missing','over','cocok'],f)}</select><button data-a="csv">Download CSV</button></div><div id="list"></div>`;
  sug('isku','sku','irak','rak');sug('irak','rak','isku','sku');$('#tg').onchange=e=>{tgl=e.target.value;lim=40;list();};
  $('#q').oninput=e=>{q=e.target.value;lim=40;list();};$('#fl').onchange=e=>{f=e.target.value;list();};list();}
@@ -47,9 +48,11 @@ const last=i=>i.h.filter(x=>x.status==='AKTIF').sort((a,b)=>new Date(b.waktu)-ne
 function sug(id,key,other,okey){const el=$('#'+id),box=el.nextElementSibling;
  const show=()=>{const v=$('#'+other).value.trim().toUpperCase(),t=el.value.trim().toUpperCase(),all=items();
   let base=all.filter(i=>i[okey].toUpperCase()===v);if(!base.length)base=all;
-  box.innerHTML=[...new Set(base.map(i=>i[key]))].filter(x=>x.toUpperCase().includes(t)).sort().slice(0,30).map(x=>`<div>${esc(x)}</div>`).join('');};
+  box.innerHTML=[...new Set(base.map(i=>i[key]))].filter(x=>x.toUpperCase().includes(t)).sort().slice(0,300).map(x=>`<div>${esc(x)}</div>`).join('');};
  el.onfocus=el.oninput=show;el.onblur=()=>setTimeout(()=>box.innerHTML='',250);
- box.onclick=e=>{e.preventDefault();if(e.target===box)return;el.value=e.target.textContent;box.innerHTML='';};}
+ box.onclick=e=>{e.preventDefault();if(e.target===box)return;el.value=e.target.textContent;box.innerHTML='';q=[$('#isku').value,$('#irak').value].filter(Boolean).join(' ');$('#q').value=q;lim=40;list();};}
+function passView(){$('#body').innerHTML=`<form class="card bar" id="pf"><b>Ganti password</b><input name="lama" type="password" placeholder="Password lama" required><input name="baru" type="password" placeholder="Password baru (min. 6)" minlength="6" required><input name="ulang" type="password" placeholder="Ulangi password baru" required><button>Simpan</button></form>`;
+ $('#pf').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));if(d.baru!==d.ulang)return say('Password baru tidak sama');await api('password',d);e.target.reset();say('Password berhasil diganti');};}
 function list(){const all=items(),t=q.toLowerCase(),a=all.filter(i=>(i.sku+' '+i.rak).toLowerCase().includes(t)&&(!f||i.st===f)&&(!tgl||i.h.some(x=>x.status==='AKTIF'&&day(x.waktu)===tgl)));
  const tot={};all.forEach(i=>{const x=tot[i.sku]||(tot[i.sku]=[0,0,0]);x[0]+=i.on;x[1]+=i.akt;x[2]++;});
  $('#list').innerHTML=`<p>${all.filter(i=>i.n).length}/${all.length} lokasi sudah dihitung</p><div class="grid">${a.slice(0,lim).map(i=>`<div class="card" data-k="${esc(i.k)}"><b>${esc(i.sku)}</b><br>Rak ${esc(i.rak)}<br>On hand ${i.on} · Aktual ${i.n?i.akt:'-'} · ${label(i)}
@@ -66,9 +69,9 @@ async function upload(file){const [h,...r]=parseCSV((await file.text()).replace(
  if(!items.length)return say('Tidak ada baris untuk gudang '+gud);
  if(!confirm(`Ganti on hand gudang ${gud} dengan ${items.length} baris?`))return;
  await api('upload',{gudang:gud,items});await load();say('Upload berhasil');}
-async function adminView(){const r=await api('log');
+async function adminView(){const r=await api('log');U=r.users;
  $('#body').innerHTML=`<div class="card"><b>Upload on hand gudang ${gud}</b><br><input type="file" id="file" accept=".csv"><br><button data-a="new">Mulai opname baru (${gud})</button></div>
- <form class="card bar" id="uf"><b>Tambah / ubah user</b><input name="username" placeholder="Username" required><input name="nama" placeholder="Nama"><input name="password" type="password" placeholder="Password (kosong = tetap)"><select name="role">${opts(['user','spv','admin'])}</select><select name="gudang">${opts([...G,'ALL'])}</select><select name="aktif">${opts(['ya','tidak'])}</select><button>Simpan user</button><small>${r.users.map(u=>esc(`${u.username}: ${u.role} ${u.gudang} ${u.aktif}`)).join(' | ')}</small></form>
+ <form class="card bar" id="uf"><b>Tambah / ubah user</b><input name="username" placeholder="Username" required><input name="nama" placeholder="Nama"><input name="password" type="password" placeholder="Password (kosong = tetap)"><select name="role">${opts(['user','spv','admin'])}</select><select name="gudang">${opts([...G,'ALL'])}</select><select name="aktif">${opts(['ya','tidak'])}</select><button>Simpan user</button><small>Ketuk user untuk mengubahnya:</small>${r.users.map(u=>`<button type="button" data-a="pick" data-id="${esc(u.username)}">${esc(`${u.username} · ${u.role} · ${u.gudang} · aktif: ${u.aktif}`)}</button>`).join('')}</form>
  <div class="card"><b>Log aktivitas (200 terakhir)</b>${r.log.map(x=>`<p><small>${esc(new Date(x.waktu).toLocaleString('id-ID'))} · ${esc(x.username)} · ${esc(x.aksi)} ${esc(x.detail)}</small></p>`).join('')}</div>`;
  $('#file').onchange=e=>upload(e.target.files[0]);
  $('#uf').onsubmit=async e=>{e.preventDefault();await api('user',Object.fromEntries(new FormData(e.target)));adminView();};}
@@ -78,7 +81,8 @@ async function add(){const v=i=>$('#'+i).value.trim(),sku=v('isku').toUpperCase(
  if(!m&&!confirm(`SKU ${sku} tidak ada di data. Tetap simpan?`))return;
  await api('hitung',{id:nid,gudang:gud,sku:m?m.sku:sku,rak,qty});nid=uid();await load();say(`Tersimpan: ${sku} di ${rak} = ${qty}`);}
 app.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,card=b.closest('[data-k]'),id=b.dataset.id;
- if(a==='out')logout();if(a==='reload')load();if(a==='more'){lim+=40;list();}
+ if(a==='out')logout();if(a==='pw'){tab=tab==='pass'?'opname':'pass';render();}
+ if(a==='pick'){const u=U.find(x=>String(x.username)===id),f=$('#uf');['username','nama','role','gudang','aktif'].forEach(k=>f[k].value=u[k]);f.password.value='';f.scrollIntoView();}if(a==='reload')load();if(a==='more'){lim+=40;list();}
  if(a==='tab'){tab=tab==='admin'?'opname':'admin';render();}
  if(a==='open'){open=open===card.dataset.k?'':card.dataset.k;list();}
  if(a==='add')add();
