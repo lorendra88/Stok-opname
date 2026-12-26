@@ -9,7 +9,8 @@ button{background:var(--a);color:var(--c);border:0;cursor:pointer}button:disable
 .card{background:var(--c);border:1px solid var(--l);border-radius:12px;padding:12px;overflow-wrap:anywhere}.card input{width:100px}
 .m{color:#d33}.o{color:#c77700}.k{color:#269457}small{opacity:.7}#msg{position:sticky;top:0;background:var(--c);color:var(--a)}
 .f{position:relative;flex:1 1 200px}.f input,.card .f input,#in input{width:100%}.sug{position:absolute;z-index:5;left:0;right:0;max-height:240px;overflow:auto;background:var(--c);border-radius:8px}.sug div{padding:12px;border:1px solid var(--l);cursor:pointer}
-</style></head><body><main><div id="msg"></div><div id="app"></div></main><script>
+</style>#app>.bar:first-child{position:sticky;top:0;z-index:10;background:var(--bg);margin:0;padding:8px 0}#msg{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:20;text-align:center}
+</head><body><main><div id="msg"></div><div id="app"></div></main><script>
 // GANTI dengan URL Web App Apps Script (akhiran /exec)
 const API='https://script.google.com/macros/s/AKfycbyU8J4UuH0NEdtqutCsWIkHxnq0b53xZoVny6zVCcQ4JZGhBO4u8CizmtO4swnr2VMYbQ/exec';
 const G=['TM','21','SBY'],$=s=>document.querySelector(s),app=$('#app');
