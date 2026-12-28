@@ -92,13 +92,17 @@ function parseCSV(t){const d=t.split('\n')[0].includes(';')?';':',',out=[[]];let
 async function upload(file){const [h,...r]=parseCSV((await file.text()).replace(/^\uFEFF/,''));
  const col=re=>h.findIndex(x=>re.test(x.trim())),s=col(/^(sku|kode)/i),k=col(/rak|rack|bin/i),o=col(/on.?hand|^qty$|stok/i),l=col(/^(lokasi|location|gudang)/i);
  if(s<0||k<0||o<0)return say('Kolom wajib: SKU, No Rak, Qty On Hand');
- const items=r.filter(x=>x[s]&&(l<0||new RegExp('\\b'+gud+'\\b|'+(gud==='SBY'?'surabaya':'$^'),'i').test(x[l]))).map(x=>({sku:x[s].trim(),rak:(x[k]||'-').trim().toUpperCase(),onhand:Number(String(x[o]).replace(/[.,\s]/g,''))}));
- if(items.some(i=>!Number.isFinite(i.onhand)))return say('Ada qty yang bukan angka');
+ const salah=[],items=[];
+ r.forEach((x,n)=>{if(!x[s]||!x[s].trim())return;if(l>=0&&x[l].trim()&&!new RegExp('\\b'+gud+'\\b'+(gud==='SBY'?'|surabaya':''),'i').test(x[l]))return;
+  const t=String(x[o]??'').trim();if(t&&!/^-?(\d+|\d{1,3}([.,]\d{3})+)$/.test(t))salah.push(n+2);
+  items.push({sku:x[s].trim(),rak:(x[k]||'-').trim().toUpperCase(),onhand:Number(t.replace(/[.,]/g,''))});});
+ if(salah.length)return say('Qty salah di baris '+salah.slice(0,8).join(', ')+' (angka bulat saja)');
  if(!items.length)return say('Tidak ada baris untuk gudang '+gud);
- if(!confirm(`Ganti on hand gudang ${gud} dengan ${items.length} baris?`))return;
+ const key=i=>(i.sku+'|'+i.rak).toUpperCase(),ada=new Set(items.map(key)),nol=D.stok.filter(i=>Number(i.onhand)&&!ada.has(key(i))).length;
+ if(!confirm(`Gudang ${gud}: ${items.length} baris di file (${items.filter(i=>!i.onhand).length} qty kosong/0). ${nol} baris yang tidak ada di file akan jadi 0. Lanjut?`))return;
  await api('upload',{gudang:gud,items});await load();say('Upload berhasil');}
 async function adminView(){const r=await api('log');U=r.users;
- $('#body').innerHTML=`<div class="card"><b>Upload on hand gudang ${gud}</b><br><input type="file" id="file" accept=".csv"><br><button data-a="new">Mulai opname baru (${gud})</button></div>
+ $('#body').innerHTML=`<div class="card"><b>Upload on hand gudang ${gud}</b><br><button data-a="tpl">Download template</button> <input type="file" id="file" accept=".csv"><br><button data-a="new">Mulai opname baru (${gud})</button></div>
  <form class="card bar" id="uf"><b>Tambah / ubah user</b><input name="username" placeholder="Username" required><input name="nama" placeholder="Nama"><input name="password" type="password" placeholder="Password (kosong = tetap)"><select name="role">${opts(['user','spv','admin'])}</select><select name="gudang">${opts([...G,'ALL'])}</select><select name="aktif">${opts(['ya','tidak'])}</select><button>Simpan user</button><small>Ketuk user untuk mengubahnya:</small>${r.users.map(u=>`<button type="button" data-a="pick" data-id="${esc(u.username)}">${esc(`${u.username} · ${u.role} · ${u.gudang} · aktif: ${u.aktif}`)}</button>`).join('')}</form>
  <div class="card"><b>Log aktivitas (200 terakhir)</b>${r.log.map(x=>`<p><small>${esc(new Date(x.waktu).toLocaleString('id-ID'))} · ${esc(x.username)} · ${esc(x.aksi)} ${esc(x.detail)}</small></p>`).join('')}</div>`;
  $('#file').onchange=e=>upload(e.target.files[0]);
@@ -120,6 +124,7 @@ app.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=
   simpan({id,gudang:gud,sku:i.sku,rak,qty});}
  if(a==='edit'){const qty=prompt('Qty yang benar');if(qty){await api('koreksi',{id,qty});load();}}
  if(a==='del'&&confirm('Batalkan hitungan ini?')){await api('koreksi',{id,hapus:true});load();}
+ if(a==='tpl'){const c=v=>'"'+String(v).replace(/"/g,'""')+'"',l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\uFEFF'+['Lokasi,SKU,No Rak,Qty On Hand',...items().map(i=>[gud,i.sku,i.rak,''].map(c).join(','))].join('\n')]));l.download=`template-onhand-${gud}.csv`;l.click();}
  if(a==='new'&&confirm(`Arsipkan semua hitungan gudang ${gud}?`)){await api('baru',{gudang:gud});await load();adminView();}
  if(a==='csv'){const c=v=>'"'+String(v).replace(/^[=+\-@]/,' $&').replace(/"/g,'""')+'"';
   const t=['SKU,Gudang,No Rak,Qty On Hand,Qty Aktual,Over / Missing,Terakhir Dihitung,Oleh',...items().map(i=>[i.sku,gud,i.rak,i.on,i.n?i.akt:'',i.n?i.akt-i.on:'',i.n?when(last(i).waktu):'',i.n?last(i).username:''].map(c).join(','))].join('\n');
