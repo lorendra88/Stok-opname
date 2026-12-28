@@ -19,12 +19,18 @@ nav{display:flex;gap:4px;overflow-x:auto}nav button{background:none;border:0;bor
 progress{width:100%;height:12px;accent-color:var(--a)}
 .form{display:flex;flex-direction:column;gap:10px;max-width:480px}.form label{display:flex;flex-direction:column;gap:4px}.card .form input,.form input{width:100%}.form .ghost{text-align:left}
 #calc{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:50;background:#0008;align-items:center;justify-content:center;overflow:auto}#calc.on{display:flex}.box{background:var(--c);border-radius:16px;width:340px;max-width:94vw;max-height:96vh;overflow:auto;padding:14px;margin:auto}#cx{font-size:22px;min-height:32px;text-align:right;overflow-wrap:anywhere}#ch{font-size:32px;font-weight:800;text-align:right}.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.keys button{font-size:22px}
+main{max-width:none;padding:0}#app>form{max-width:420px;margin-left:auto;margin-right:auto}
+aside{position:fixed;top:0;bottom:0;left:0;width:220px;overflow:auto;background:var(--c);border-right:1px solid var(--l);padding:14px 12px;z-index:30}aside .logo{margin-bottom:18px}aside button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--t);margin-bottom:4px;padding:14px}aside button.on{background:#3b2fd9;color:#fff}
+.page{margin-left:220px;padding:0 16px 60px}header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 -16px 14px;padding:10px 16px}header [data-a=menu]{display:none}.me{margin-left:auto;background:#3b2fd9;color:#fff;border-radius:10px;padding:10px 14px}
+h1{margin:8px 0 0}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{display:flex;gap:12px;align-items:center;margin:0}.tile span{font-size:24px;border-radius:12px;padding:10px}.tile b{display:block;font-size:24px}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:10px}.row{display:grid;grid-template-columns:80px 1fr auto;gap:8px;align-items:center;margin:10px 0}.row i{height:12px;background:var(--bg);border-radius:9px;overflow:hidden}.row u{display:block;height:100%}
+@media(max-width:760px){aside{display:none}body.nav aside{display:block;box-shadow:0 0 0 100vw #0007}.page{margin-left:0;padding:0 10px 60px}header{margin:0 -10px 10px;padding:8px 10px}header [data-a=menu]{display:block}.me{display:none}.tiles{grid-template-columns:1fr 1fr}.tile{flex-direction:column;text-align:center}}
 </style></head><body><main><div id="msg"></div><div id="app"></div></main><div id="calc"><div class="box"><div id="cx"></div><div id="ch">0</div><div class="keys"><button class="ghost">7</button><button class="ghost">8</button><button class="ghost">9</button><button class="ghost">÷</button><button class="ghost">4</button><button class="ghost">5</button><button class="ghost">6</button><button class="ghost">×</button><button class="ghost">1</button><button class="ghost">2</button><button class="ghost">3</button><button class="ghost">−</button><button class="ghost">C</button><button class="ghost">0</button><button class="ghost">⌫</button><button class="ghost">+</button></div><div class="bar"><button class="ghost" value="tutup">Tutup</button><button value="pakai">Pakai hasil</button></div></div></div><script>
 // GANTI dengan URL Web App Apps Script (akhiran /exec)
 const API='https://script.google.com/macros/s/AKfycbyU8J4UuH0NEdtqutCsWIkHxnq0b53xZoVny6zVCcQ4JZGhBO4u8CizmtO4swnr2VMYbQ/exec';
 const G=['TM','21','SBY'],$=s=>document.querySelector(s),app=$('#app');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let S=JSON.parse(localStorage.s||'null'),D={stok:[],hitung:[]},gud,tab='opname',q='',f='',lim=40,open='',busy=false,tgl='',nid,U=[];
+let S=JSON.parse(localStorage.s||'null'),D={stok:[],hitung:[]},gud,tab='dash',q='',f='',lim=40,open='',busy=false,tgl='',nid,U=[];
 const say=t=>$('#msg').textContent=t||'';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
 const opts=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('');
@@ -35,7 +41,7 @@ async function api(action,data={}){
   say();return r;}
  catch(e){if(e.name==='TypeError'||e.name==='TimeoutError')e=new Error('Tidak ada sinyal');say(e.message);throw e;}finally{busy=false;}
 }
-function logout(){S=null;tab='opname';localStorage.removeItem('s');login();}
+function logout(){S=null;tab='dash';localStorage.removeItem('s');login();}
 function login(){app.innerHTML=`<form class="card bar" id="f" style="margin-top:15vh"><span class="logo">📦 Stok Opname WOW Lady</span><input id="u" placeholder="Username" required><input id="p" type="password" placeholder="Password" required><button>Masuk</button></form>`;
  $('#f').onsubmit=async e=>{e.preventDefault();S=null;const r=await api('login',{username:$('#u').value,password:$('#p').value});S=r;r.username=$('#u').value.trim().toLowerCase();localStorage.s=JSON.stringify(r);start();};}
 async function start(){const u=S.user;gud=u.role==='admin'||u.gudang==='ALL'?G[1]:u.gudang;await load();}
@@ -65,9 +71,10 @@ function items(){const m=new Map,get=(sku,rak)=>{const k=sku+'|'+rak;if(!m.has(k
  return[...m.values()].map(i=>{const kunci=i.h.filter(x=>x.status==='AKTIF'&&x.onhand!==undefined&&x.onhand!=='').sort((a,b)=>new Date(a.waktu)-new Date(b.waktu))[0];if(kunci)i.on=Number(kunci.onhand);i.n=i.h.some(x=>x.status==='AKTIF');const d=i.akt-i.on;i.st=!i.n?'belum':d<0?'missing':d>0?'over':'cocok';return i;});}
 const label=i=>i.st==='belum'?'Belum dihitung':i.st==='cocok'?'<b class="k">Cocok</b>':i.st==='over'?`<b class="o">OVER ${i.akt-i.on}</b>`:`<b class="m">MISSING ${i.on-i.akt}</b>`;
 function render(){const u=S.user,adm=u.role==='admin';
- const nav=[['opname','Opname'],...(adm?[['user','Kelola User'],['admin','Admin']]:[]),['pass','Ganti password']];
- app.innerHTML=`<header><div class="bar"><span class="logo">📦 Inventory Control WOW <small>v2</small></span><small id="antre"></small><button class="ghost" data-a="reload">⟳ Muat ulang</button><button class="ghost" data-a="out">Keluar</button></div><div class="bar"><span>👤 <b>${esc(u.nama)}</b> · ${esc(u.role)}</span><label>Gudang <select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${opts(G,gud)}</select></label></div><nav>${nav.map(([k,n])=>`<button data-a="nav" data-id="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}</nav></header><div id="body"></div>`;
+ const nav=[['dash','📊','Dashboard'],['opname','📋','Stok Opname'],...(adm?[['user','👥','Kelola User'],['admin','⬆️','Upload & Log']]:[]),['pass','🔑','Ganti password']];
+ app.innerHTML=`<aside><div class="logo">📦 WOW Lady<br><small>Inventory Control v3</small></div>${nav.map(([k,i,n])=>`<button data-a="nav" data-id="${k}" class="${tab===k?'on':''}">${i} ${n}</button>`).join('')}<button data-a="out">🚪 Keluar</button></aside><div class="page"><header><button data-a="menu">☰</button><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${G.map(g=>`<option value="${g}" ${g===gud?'selected':''}>Gudang ${g}</option>`).join('')}</select><small id="antre"></small><button class="ghost" data-a="reload">⟳</button><button class="ghost" data-a="full">⛶</button><span class="me">👤 ${esc(u.nama)} · ${esc(u.role)}</span></header><div id="body"></div></div>`;
  $('#g').onchange=e=>{gud=e.target.value;open='';load().then(()=>tab==='admin'&&adminView());};
+ if(tab==='dash')return dash();
  if(tab==='user')return userView();
  if(tab==='admin')return adminView();
  badge();
@@ -85,6 +92,19 @@ function sug(id,key,other,okey){const el=$('#'+id),box=el.nextElementSibling;
  box.onclick=e=>{e.preventDefault();if(e.target===box)return;el.value=e.target.textContent;box.innerHTML='';q=[$('#isku').value,$('#irak').value].filter(Boolean).join(' ');$('#q').value=q;lim=40;list();};}
 function passView(){$('#body').innerHTML=`<form class="card bar" id="pf"><b>Ganti password</b><input name="lama" type="password" placeholder="Password lama" required><input name="baru" type="password" placeholder="Password baru (min. 6)" minlength="6" required><input name="ulang" type="password" placeholder="Ulangi password baru" required><button>Simpan</button></form>`;
  $('#pf').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));if(d.baru!==d.ulang)return say('Password baru tidak sama');await api('password',d);e.target.reset();say('Password berhasil diganti');};}
+function dash(){const all=items(),n=k=>all.filter(i=>i.st===k).length,sum=(a,fn)=>a.reduce((t,i)=>t+fn(i),0),done=all.filter(i=>i.n),fm=v=>v.toLocaleString('id-ID'),pc=all.length?Math.floor(done.length*100/all.length):0;
+ const miss=sum(done,i=>Math.max(0,i.on-i.akt)),over=sum(done,i=>Math.max(0,i.akt-i.on));
+ const kartu=[['🏷️','#2f6fed',new Set(all.map(i=>i.sku)).size,'Total SKU'],['📍','#f57c2a',all.length,'Lokasi rak'],['📦','#e8b10a',sum(all,i=>i.on),'Qty on hand'],['🧮','#3b2fd9',sum(done,i=>i.akt),'Qty aktual'],['⏳','#667791',n('belum'),'Belum dihitung'],['✅','#18b981',n('cocok'),'Lokasi cocok'],['🔻','#e0404f',miss,'Qty missing'],['🔺','#08b5d3',over,'Qty over']];
+ const top=done.filter(i=>i.akt!==i.on).sort((a,b)=>Math.abs(b.akt-b.on)-Math.abs(a.akt-a.on)).slice(0,8);
+ const orang={};D.hitung.filter(x=>x.status==='AKTIF').forEach(x=>orang[x.username]=(orang[x.username]||0)+1);
+ const bar=(t,v,max,c)=>`<div class="row"><span>${esc(t)}</span><i><u style="width:${max?v*100/max:0}%;background:${c}"></u></i><b>${fm(v)}</b></div>`;
+ $('#body').innerHTML=`<h1>Halo, ${esc(S.user.nama)} 👋</h1><p>Ringkasan opname gudang ${gud}</p><input id="cari" placeholder="Cari SKU atau rak, lalu Enter" style="width:100%">
+ <div class="bar">${[['','Semua','#3b2fd9'],['belum','Belum','#667791'],['cocok','Cocok','#18b981'],['missing','Missing','#e0404f'],['over','Over','#08b5d3']].map(([k,t,c])=>`<button data-a="go" data-id="${k}" style="background:${c};border-color:${c}">${t}</button>`).join('')}</div>
+ <div class="tiles">${kartu.map(([i,c,v,t])=>`<div class="card tile"><span style="background:${c}">${i}</span><div><b>${fm(v)}</b>${t}</div></div>`).join('')}</div>
+ <div class="duo"><div class="card"><b>Progres opname ${pc}%</b><progress max="100" value="${pc}"></progress>${[['belum','#667791'],['cocok','#18b981'],['missing','#e0404f'],['over','#08b5d3']].map(([k,c])=>bar(k,n(k),all.length,c)).join('')}</div>
+ <div class="card"><b>Hitungan per orang</b>${Object.entries(orang).sort((a,b)=>b[1]-a[1]).map(([k,v])=>bar(k,v,Math.max(...Object.values(orang)),'#3b2fd9')).join('')||'<p>Belum ada hitungan</p>'}</div></div>
+ <div class="card"><b>Selisih terbesar</b>${top.map(i=>`<p>${esc(i.sku)} · Rak ${esc(i.rak)} · ${label(i)}</p>`).join('')||'<p>Belum ada selisih</p>'}</div>`;
+ $('#cari').onkeydown=e=>{if(e.key==='Enter'){q=e.target.value;f='';tab='opname';render();}};}
 function list(){const all=items(),t=q.toLowerCase(),a=all.filter(i=>(i.sku+' '+i.rak).toLowerCase().includes(t)&&(!f||i.st===f)&&(!tgl||i.h.some(x=>x.status==='AKTIF'&&day(x.waktu)===tgl)));
  const tot={};all.forEach(i=>{const x=tot[i.sku]||(tot[i.sku]=[0,0,0]);x[0]+=i.on;x[1]+=i.akt;x[2]++;});
  $('#list').innerHTML=`<div class="card">Progres opname: <b>${all.length?Math.floor(all.filter(i=>i.n).length*100/all.length):0}%</b> · ${all.filter(i=>i.n).length} dari ${all.length} lokasi<progress max="${all.length||1}" value="${all.filter(i=>i.n).length}"></progress></div><div class="stat">${[['','Total'],['belum','Belum'],['cocok','Cocok'],['missing','Missing'],['over','Over']].map(([k,n])=>`<button data-a="st" data-id="${k}"><b>${all.filter(i=>!k||i.st===k).length}</b>${n}</button>`).join('')}</div><div class="grid">${a.slice(0,lim).map(i=>`<div class="card s-${i.st}" data-k="${esc(i.k)}"><div class="top"><div><b>${esc(i.sku)}</b><br><span class="rak">📍 Rak ${esc(i.rak)}</span></div><span class="badge">${label(i)}</span></div><div class="num"><div>On hand<b>${i.on}</b></div><div>Aktual<b>${i.n?i.akt:'-'}</b></div><div>Selisih<b>${i.n?i.akt-i.on:'-'}</b></div></div>
@@ -157,7 +177,9 @@ document.addEventListener('keydown',e=>{if(!$('#calc').classList.contains('on'))
  const b=e.key==='Enter'||e.key==='='?$('#calc button[value=pakai]'):e.key==='Escape'?$('#calc button[value=tutup]'):[...document.querySelectorAll('.keys button')].find(x=>x.textContent===k);
  if(b){e.preventDefault();b.click();}});
 app.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,card=b.closest('[data-k]'),id=b.dataset.id;
- if(a==='out'&&(!box().length&&navigator.onLine||confirm('Untuk login lagi perlu sinyal. Tetap keluar?')))logout();if(a==='nav'){tab=id;render();}if(a==='st'){f=id;$('#fl').value=f;lim=40;list();}
+ if(a==='out'&&(!box().length&&navigator.onLine||confirm('Untuk login lagi perlu sinyal. Tetap keluar?')))logout();if(a==='menu')document.body.classList.toggle('nav');if(a==='full')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+ if(a==='go'){f=id;q='';lim=40;tab='opname';render();}
+ if(a==='nav'){document.body.classList.remove('nav');tab=id;render();}if(a==='st'){f=id;$('#fl').value=f;lim=40;list();}
  if(a==='pick'){await userView(id);scrollTo(0,0);}if(a==='reload')load();if(a==='more'){lim+=40;list();}
  if(a==='tab'){tab=tab==='admin'?'opname':'admin';render();}
  if(a==='open'){open=open===card.dataset.k?'':card.dataset.k;list();}
