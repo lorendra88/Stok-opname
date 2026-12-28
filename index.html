@@ -56,6 +56,7 @@ async function sync(){if(sending||!S||!navigator.onLine)return;sending=true;let 
  }catch(e){}finally{sending=false;if(S)badge(err);}}
 addEventListener('online',sync);setInterval(sync,30000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+const daftar=()=>items();
 function items(){const m=new Map,get=(sku,rak)=>{const k=sku+'|'+rak;if(!m.has(k))m.set(k,{k,sku:String(sku),rak:String(rak),on:0,akt:0,h:[]});return m.get(k);};
  D.stok.forEach(x=>get(x.sku,x.rak).on+=Number(x.onhand));
  const ada=new Set(D.hitung.map(x=>x.id));D.hitung.concat(box().filter(x=>x.gudang===gud&&!ada.has(x.id)).map(x=>({...x,username:x.user,status:'AKTIF',catatan:'belum terkirim',antre:true}))).forEach(x=>{const i=get(x.sku,x.rak);i.h.push(x);if(x.status==='AKTIF')i.akt+=Number(x.qty);});
@@ -101,11 +102,24 @@ async function upload(file){const [h,...r]=parseCSV((await file.text()).replace(
  const key=i=>(i.sku+'|'+i.rak).toUpperCase(),ada=new Set(items.map(key)),nol=D.stok.filter(i=>Number(i.onhand)&&!ada.has(key(i))).length;
  if(!confirm(`Gudang ${gud}: ${items.length} baris di file (${items.filter(i=>!i.onhand).length} qty kosong/0). ${nol} baris yang tidak ada di file akan jadi 0. Lanjut?`))return;
  await api('upload',{gudang:gud,items});await load();say('Upload berhasil');}
+async function impor(file){const [h,...r]=parseCSV((await file.text()).replace(/^\uFEFF/,''));
+ const col=re=>h.findIndex(x=>re.test(x.trim())),s=col(/^sku/i),k=col(/rak/i),o=col(/aktual/i);
+ if(s<0||k<0||o<0)return say('Kolom wajib: SKU, No Rak, Qty Aktual');
+ const items=[],salah=[],key=i=>(i.sku+'|'+i.rak).toUpperCase();
+ r.forEach((x,n)=>{const qty=String(x[o]??'').trim(),sku=String(x[s]??'').trim(),rak=String(x[k]??'').trim().toUpperCase();if(!sku||!qty)return;if(!rak||!/^\d+$/.test(qty))salah.push(n+2);items.push({sku,rak,qty});});
+ if(salah.length)return say('Cek baris '+salah.slice(0,8).join(', ')+': rak wajib, qty angka bulat');
+ if(!items.length)return say('Belum ada Qty Aktual yang diisi');
+ const all=daftar(),m=new Map(all.map(i=>[key(i),i]));
+ const baru=items.filter(i=>!m.has(key(i))).length,sudah=items.filter(i=>m.get(key(i))?.n).length;
+ if(!confirm(`Gudang ${gud}: ${items.length} hitungan. ${baru} SKU/rak tidak ada di on hand. ${sudah} sudah punya hitungan (isian dari aplikasi akan DIJUMLAH, upload lama diganti). Lanjut?`))return;
+ await api('impor',{gudang:gud,items});await load();tab='opname';render();say('Hasil masuk');}
 async function adminView(){const r=await api('log');U=r.users;
  $('#body').innerHTML=`<div class="card"><b>Upload on hand gudang ${gud}</b><br><button data-a="tpl">Download template</button> <input type="file" id="file" accept=".csv"><br><button data-a="new">Mulai opname baru (${gud})</button></div>
+ <div class="card"><b>Upload hasil hitung gudang ${gud}</b><br><button data-a="tplh">Download template hasil</button> <input type="file" id="hasil" accept=".csv"></div>
  <form class="card bar" id="uf"><b>Tambah / ubah user</b><input name="username" placeholder="Username" required><input name="nama" placeholder="Nama"><input name="password" type="password" placeholder="Password (kosong = tetap)"><select name="role">${opts(['user','spv','admin'])}</select><select name="gudang">${opts([...G,'ALL'])}</select><select name="aktif">${opts(['ya','tidak'])}</select><button>Simpan user</button><small>Ketuk user untuk mengubahnya:</small>${r.users.map(u=>`<button type="button" data-a="pick" data-id="${esc(u.username)}">${esc(`${u.username} · ${u.role} · ${u.gudang} · aktif: ${u.aktif}`)}</button>`).join('')}</form>
  <div class="card"><b>Log aktivitas (200 terakhir)</b>${r.log.map(x=>`<p><small>${esc(new Date(x.waktu).toLocaleString('id-ID'))} · ${esc(x.username)} · ${esc(x.aksi)} ${esc(x.detail)}</small></p>`).join('')}</div>`;
  $('#file').onchange=e=>upload(e.target.files[0]);
+ $('#hasil').onchange=e=>impor(e.target.files[0]);
  $('#uf').onsubmit=async e=>{e.preventDefault();await api('user',Object.fromEntries(new FormData(e.target)));adminView();};}
 async function add(){const v=i=>$('#'+i).value.trim(),sku=v('isku').toUpperCase(),rak=v('irak').toUpperCase(),qty=v('iqty');
  if(!sku||!rak||qty==='')return say('Isi SKU, rak, dan qty');
@@ -125,6 +139,7 @@ app.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=
  if(a==='edit'){const qty=prompt('Qty yang benar');if(qty){await api('koreksi',{id,qty});load();}}
  if(a==='del'&&confirm('Batalkan hitungan ini?')){await api('koreksi',{id,hapus:true});load();}
  if(a==='tpl'){const c=v=>'"'+String(v).replace(/"/g,'""')+'"',l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\uFEFF'+['Lokasi,SKU,No Rak,Qty On Hand',...items().map(i=>[gud,i.sku,i.rak,''].map(c).join(','))].join('\n')]));l.download=`template-onhand-${gud}.csv`;l.click();}
+ if(a==='tplh'){const c=v=>'"'+String(v).replace(/"/g,'""')+'"',l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\uFEFF'+['SKU,No Rak,Qty Aktual',...items().map(i=>[i.sku,i.rak,''].map(c).join(','))].join('\n')]));l.download=`template-hasil-${gud}.csv`;l.click();}
  if(a==='new'&&confirm(`Arsipkan semua hitungan gudang ${gud}?`)){await api('baru',{gudang:gud});await load();adminView();}
  if(a==='csv'){const c=v=>'"'+String(v).replace(/^[=+\-@]/,' $&').replace(/"/g,'""')+'"';
   const t=['SKU,Gudang,No Rak,Qty On Hand,Qty Aktual,Over / Missing,Terakhir Dihitung,Oleh',...items().map(i=>[i.sku,gud,i.rak,i.on,i.n?i.akt:'',i.n?i.akt-i.on:'',i.n?when(last(i).waktu):'',i.n?last(i).username:''].map(c).join(','))].join('\n');
