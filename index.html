@@ -54,7 +54,7 @@ let sending=false,terakhir=Date.now();
 function badge(err){const el=$('#antre');if(!el)return;const n=box().filter(x=>x.user===S.username).length;el.textContent=n?`${n} belum terkirim${err?' ('+err+')':''}`:'Semua terkirim';}
 const sudah=i=>`Rak ${i.rak}: aktual ${i.akt}, on hand ${i.on} · ${when(last(i).waktu)} oleh ${last(i).username}`;
 function ingatkan(sku){const a=items().filter(i=>i.sku===sku&&i.n);if(a.length)alert(`⚠️ SKU ${sku} SUDAH DI-STO\n\n${a.map(sudah).join('\n')}`);}
-function simpan(o){const it=items().find(x=>x.sku===o.sku&&x.rak===o.rak);if(it&&it.n&&!confirm(`⚠️ Sudah pernah dihitung\n${sudah(it)}\n\nTAMBAH ${o.qty} lagi? Angkanya akan DIJUMLAH. Untuk salah hitung, pilih Batal lalu pakai tombol Ubah.`))return false;o.onhand=it?it.on:0;try{localStorage.antre=JSON.stringify([...box(),{...o,user:S.username,waktu:new Date().toISOString()}]);}catch(e){say('Gagal menyimpan, memori penuh');return false;}
+function simpan(o){const it=items().find(x=>x.sku===o.sku&&x.rak===o.rak);if(it&&it.n&&!confirm(`⚠️ Sudah pernah dihitung\n${sudah(it)}\n\nTAMBAH ${o.qty} lagi? Angkanya akan DIJUMLAH. Untuk salah hitung, pilih Batal lalu pakai tombol Ubah.`))return false;o.onhand=it?it.on:0;try{localStorage.antre=JSON.stringify([...box(),{...o,user:S.username,waktu:waktuKerja(),manual:!!kerja}]);}catch(e){say('Gagal menyimpan, memori penuh');return false;}
  ['isku','irak','iqty','q'].forEach(x=>{const el=$('#'+x);if(el)el.value='';});q='';open='';lim=40;document.activeElement.blur();
  list();scrollTo(0,0);badge();say(`Tersimpan: ${o.sku} di ${o.rak} = ${o.qty}`);sync();return true;}
 async function sync(){if(sending||!S||!navigator.onLine)return;sending=true;let n=0,err='';
@@ -76,16 +76,16 @@ const cocokF=(i,k)=>!k||(k==='upload hari ini'?!!i.tgl&&day(i.tgl)===day(Date.no
 const label=i=>i.st==='belum'?'Belum dihitung':i.st==='cocok'?'<b class="k">Cocok</b>':i.st==='over'?`<b class="o">OVER ${i.akt-i.on}</b>`:`<b class="m">MISSING ${i.on-i.akt}</b>`;
 function render(){const u=S.user,adm=u.role==='admin';
  const nav=[['dash','📊','Dashboard'],['opname','📋','Stok Opname'],...(adm?[['user','👥','Kelola User'],['admin','⬆️','Upload & Log']]:[]),['pass','🔑','Ganti password']];
- app.innerHTML=`<aside><div class="logo">📦 WOW Lady<br><small>Inventory Control v12</small></div>${nav.map(([k,i,n])=>`<button data-a="nav" data-id="${k}" class="${tab===k?'on':''}">${i} ${n}</button>`).join('')}<button data-a="out">🚪 Keluar</button></aside><div class="page"><header><button data-a="menu">☰</button><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${G.map(g=>`<option value="${g}" ${g===gud?'selected':''}>Gudang ${g}</option>`).join('')}</select><small id="antre"></small><button class="ghost" data-a="reload">⟳</button><button class="ghost" data-a="full">⛶</button><span class="me">👤 ${esc(u.nama)} · ${esc(u.role)}</span></header><div id="body"></div></div>`;
+ app.innerHTML=`<aside><div class="logo">📦 WOW Lady<br><small>Inventory Control v13</small></div>${nav.map(([k,i,n])=>`<button data-a="nav" data-id="${k}" class="${tab===k?'on':''}">${i} ${n}</button>`).join('')}<button data-a="out">🚪 Keluar</button></aside><div class="page"><header><button data-a="menu">☰</button><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${G.map(g=>`<option value="${g}" ${g===gud?'selected':''}>Gudang ${g}</option>`).join('')}</select><small id="antre"></small><button class="ghost" data-a="reload">⟳</button><button class="ghost" data-a="full">⛶</button><span class="me">👤 ${esc(u.nama)} · ${esc(u.role)}</span></header><div id="body"></div></div>`;
  $('#g').onchange=e=>{gud=e.target.value;open='';load().then(()=>tab==='admin'&&adminView());};
  if(tab==='dash')return dash();
  if(tab==='user')return userView();
  if(tab==='admin')return adminView();
  badge();
  if(tab==='pass')return passView();
- nid=uid();$('#body').innerHTML=`<div class="card" id="in"><b>Isi hitungan</b> <small>Tanggal & jam tercatat otomatis</small><div class="bar">${[['isku','SKU'],['irak','No Rak'],['iqty','Qty aktual']].map(([i,n])=>`<label class="f">${n}<input id="${i}" autocomplete="off" ${i==='iqty'?'type="number" min="0" inputmode="numeric"':''}><div class="sug"></div></label>`).join('')}<button class="ghost" data-a="calc">🧮 Kalkulator</button></div><div id="info"></div><button data-a="add">Simpan</button></div><div class="bar"><label>Dikerjakan tanggal <input type="date" id="tg" value="${tgl}"></label><input id="q" placeholder="Cari SKU / rak" value="${esc(q)}"><select id="fl"><option value="">Semua status</option>${opts(['belum','missing','over','cocok','perlu adjust','sudah adjust','upload hari ini'],f)}</select><button data-a="per">${per?'Tampilan per rak':'Tampilan per SKU'}</button><button data-a="csv">Download CSV</button></div><div id="list"></div>`;
+ nid=uid();$('#body').innerHTML=`<div class="card" id="in"><b>Isi hitungan</b><br><label>Tanggal dikerjakan <input type="date" id="itg" value="${kerja||hariIni()}" max="${hariIni()}"></label> <small id="ket">${kerja?'⚠️ Bukan hari ini':'Otomatis hari ini'}</small><div class="bar">${[['isku','SKU'],['irak','No Rak'],['iqty','Qty aktual']].map(([i,n])=>`<label class="f">${n}<input id="${i}" autocomplete="off" ${i==='iqty'?'type="number" min="0" inputmode="numeric"':''}><div class="sug"></div></label>`).join('')}<button class="ghost" data-a="calc">🧮 Kalkulator</button></div><div id="info"></div><button data-a="add">Simpan</button></div><div class="bar"><label>Dikerjakan tanggal <input type="date" id="tg" value="${tgl}"></label><input id="q" placeholder="Cari SKU / rak" value="${esc(q)}"><select id="fl"><option value="">Semua status</option>${opts(['belum','missing','over','cocok','perlu adjust','sudah adjust','upload hari ini'],f)}</select><button data-a="per">${per?'Tampilan per rak':'Tampilan per SKU'}</button><button data-a="csv">Download CSV</button></div><div id="list"></div>`;
  sug('isku','sku','irak','rak');sug('irak','rak','isku','sku');$('#tg').onchange=e=>{tgl=e.target.value;lim=40;list();};
- $('#in').oninput=info;
+ $('#in').oninput=info;$('#itg').onchange=e=>{const v=e.target.value;kerja=v&&v<hariIni()?v:'';e.target.value=kerja||hariIni();$('#ket').textContent=kerja?'⚠️ Bukan hari ini':'Otomatis hari ini';};
  $('#q').oninput=e=>{q=e.target.value;lim=40;list();};$('#fl').onchange=e=>{f=e.target.value;list();};list();}
 const day=w=>new Date(w).toLocaleDateString('sv-SE'),when=w=>new Date(w).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
 const last=i=>i.h.filter(x=>x.status==='AKTIF').sort((a,b)=>new Date(b.waktu)-new Date(a.waktu))[0];
@@ -115,7 +115,9 @@ function dash(){const all=items(),n=k=>all.filter(i=>i.st===k).length,sum=(a,fn)
  <div class="card"><b>Hitungan per orang</b>${Object.entries(orang).sort((a,b)=>b[1]-a[1]).map(([k,v])=>bar(k,v,Math.max(...Object.values(orang)),'#3b2fd9')).join('')||'<p>Belum ada hitungan</p>'}</div></div>
  <div class="card"><b>Selisih terbesar</b>${top.map(i=>`<p>${esc(i.sku)} · Rak ${esc(i.rak)} · ${label(i)}</p>`).join('')||'<p>Belum ada selisih</p>'}</div>`;
  $('#cari').onkeydown=e=>{if(e.key==='Enter'){q=e.target.value;f='';tab='opname';render();}};}
-let per=false;
+let per=false,kerja='';
+const hariIni=()=>new Date().toLocaleDateString('sv-SE');
+function waktuKerja(){const d=new Date();if(kerja){const [y,m,t]=kerja.split('-').map(Number);d.setFullYear(y,m-1,t);}return d.toISOString();}
 function total(a){const on=a.reduce((t,i)=>t+i.on,0),akt=a.reduce((t,i)=>t+i.akt,0),n=a.filter(i=>i.n).length;
  return{on,akt,n,r:a.length,sel:n?akt-on:'',teks:!n?'Belum dihitung':label({st:akt<on?'missing':akt>on?'over':'cocok',on,akt})+(n<a.length?` <small>(sementara, ${n}/${a.length} rak)</small>`:'')};}
 function list(){info();const all=items(),t=q.toLowerCase(),a=all.filter(i=>(i.sku+' '+i.rak).toLowerCase().includes(t)&&cocokF(i,f)&&(!tgl||t||i.h.some(x=>x.status==='AKTIF'&&day(x.waktu)===tgl)));
