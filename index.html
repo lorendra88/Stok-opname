@@ -1,4 +1,5 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#3b2fd9"><link rel="apple-touch-icon" href="icon-192.png">
 <title>Stok Opname WOW Lady</title><style>
 :root{--bg:#f1f7fd;--c:#fff;--t:#16334a;--a:#4a68ee;--l:#e3e8ef;--s:#eaf0ff}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1720;--c:#18222e;--t:#e8eef5;--a:#7c93ff;--l:#2b3846;--s:#222e4a}}
@@ -76,7 +77,7 @@ const cocokF=(i,k)=>!k||(k==='upload hari ini'?!!i.tgl&&day(i.tgl)===day(Date.no
 const label=i=>i.st==='belum'?'Belum dihitung':i.st==='cocok'?'<b class="k">Cocok</b>':i.st==='over'?`<b class="o">OVER ${i.akt-i.on}</b>`:`<b class="m">MISSING ${i.on-i.akt}</b>`;
 function render(){const u=S.user,adm=u.role==='admin';
  const nav=[['dash','📊','Dashboard'],['opname','📋','Stok Opname'],...(adm?[['user','👥','Kelola User'],['admin','⬆️','Upload & Log']]:[]),['pass','🔑','Ganti password']];
- app.innerHTML=`<aside><div class="logo">📦 WOW Lady<br><small>Inventory Control v13</small></div>${nav.map(([k,i,n])=>`<button data-a="nav" data-id="${k}" class="${tab===k?'on':''}">${i} ${n}</button>`).join('')}<button data-a="out">🚪 Keluar</button></aside><div class="page"><header><button data-a="menu">☰</button><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${G.map(g=>`<option value="${g}" ${g===gud?'selected':''}>Gudang ${g}</option>`).join('')}</select><small id="antre"></small><button class="ghost" data-a="reload">⟳</button><button class="ghost" data-a="full">⛶</button><span class="me">👤 ${esc(u.nama)} · ${esc(u.role)}</span></header><div id="body"></div></div>`;
+ app.innerHTML=`<aside><div class="logo">📦 WOW Lady<br><small>Inventory Control v14</small></div>${nav.map(([k,i,n])=>`<button data-a="nav" data-id="${k}" class="${tab===k?'on':''}">${i} ${n}</button>`).join('')}<button data-a="install">📲 Install aplikasi</button><button data-a="out">🚪 Keluar</button></aside><div class="page"><header><button data-a="menu">☰</button><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${G.map(g=>`<option value="${g}" ${g===gud?'selected':''}>Gudang ${g}</option>`).join('')}</select><small id="antre"></small><button class="ghost" data-a="reload">⟳</button><button class="ghost" data-a="full">⛶</button><span class="me">👤 ${esc(u.nama)} · ${esc(u.role)}</span></header><div id="body"></div></div>`;
  $('#g').onchange=e=>{gud=e.target.value;open='';load().then(()=>tab==='admin'&&adminView());};
  if(tab==='dash')return dash();
  if(tab==='user')return userView();
@@ -193,6 +194,7 @@ document.addEventListener('keydown',e=>{if(!$('#calc').classList.contains('on'))
  const map={'*':'×',x:'×',X:'×','/':'÷','-':'−','+':'+',Backspace:'⌫',Delete:'C',c:'C'},k=/^\d$/.test(e.key)?e.key:map[e.key];
  const b=e.key==='Enter'||e.key==='='?$('#calc button[value=pakai]'):e.key==='Escape'?$('#calc button[value=tutup]'):[...document.querySelectorAll('.keys button')].find(x=>x.textContent===k);
  if(b){e.preventDefault();b.click();}});
+let pasang=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();pasang=e;});
 app.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,card=b.closest('[data-k]'),id=b.dataset.id;
  if(a==='out'&&(!box().length&&navigator.onLine||confirm('Untuk login lagi perlu sinyal. Tetap keluar?')))logout();if(a==='menu')document.body.classList.toggle('nav');if(a==='full')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
  if(a==='go'){f=id;q='';lim=40;tab='opname';render();}
@@ -206,6 +208,7 @@ app.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=
  if(a==='pilih'){$('#irak').value=id;info();$('#iqty').focus();}
  if(a==='per'){per=!per;lim=40;render();}
  if(a==='buka'){const i=items().find(x=>x.k===id);per=false;open=id;q=i.sku+' '+i.rak;lim=40;render();}
+ if(a==='install'){if(pasang){pasang.prompt();pasang=null;}else alert('Sudah terpasang, atau pasang manual:\n\nAndroid: menu ⋮ Chrome → Install aplikasi / Tambahkan ke layar utama\niPhone/iPad: Safari → Bagikan → Tambah ke Layar Utama\nPC: ikon install di kanan kolom alamat Chrome/Edge');}
  if(a==='add')add();
  if(a==='save'){const i=items().find(x=>x.k===card.dataset.k),qty=card.querySelector('.qty').value;if(qty==='')return say('Isi qty dulu');
   const rak=card.querySelector('.rak').value.trim().toUpperCase();if(!rak||!/^\d+$/.test(qty))return say('Rak wajib, qty angka bulat');
