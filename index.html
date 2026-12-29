@@ -55,7 +55,8 @@ function badge(err){const el=$('#antre');if(!el)return;const n=box().filter(x=>x
 const sudah=i=>`Rak ${i.rak}: aktual ${i.akt}, on hand ${i.on} · ${when(last(i).waktu)} oleh ${last(i).username}`;
 function ingatkan(sku){const a=items().filter(i=>i.sku===sku&&i.n);if(a.length)alert(`⚠️ SKU ${sku} SUDAH DI-STO\n\n${a.map(sudah).join('\n')}`);}
 function simpan(o){const it=items().find(x=>x.sku===o.sku&&x.rak===o.rak);if(it&&it.n&&!confirm(`⚠️ Sudah pernah dihitung\n${sudah(it)}\n\nTAMBAH ${o.qty} lagi? Angkanya akan DIJUMLAH. Untuk salah hitung, pilih Batal lalu pakai tombol Ubah.`))return false;o.onhand=it?it.on:0;try{localStorage.antre=JSON.stringify([...box(),{...o,user:S.username,waktu:new Date().toISOString()}]);}catch(e){say('Gagal menyimpan, memori penuh');return false;}
- list();badge();say(`Tersimpan: ${o.sku} di ${o.rak} = ${o.qty}`);sync();return true;}
+ ['isku','irak','iqty','q'].forEach(x=>{const el=$('#'+x);if(el)el.value='';});q='';open='';lim=40;document.activeElement.blur();
+ list();scrollTo(0,0);badge();say(`Tersimpan: ${o.sku} di ${o.rak} = ${o.qty}`);sync();return true;}
 async function sync(){if(sending||!S||!navigator.onLine)return;sending=true;let n=0,err='';
  try{for(const x of box().filter(x=>x.user===S.username)){
   const r=await(await fetch(API,{method:'POST',signal:AbortSignal.timeout(45000),body:JSON.stringify({...x,action:'hitung',token:S.token})})).json();
@@ -75,7 +76,7 @@ const cocokF=(i,k)=>!k||(k==='upload hari ini'?!!i.tgl&&day(i.tgl)===day(Date.no
 const label=i=>i.st==='belum'?'Belum dihitung':i.st==='cocok'?'<b class="k">Cocok</b>':i.st==='over'?`<b class="o">OVER ${i.akt-i.on}</b>`:`<b class="m">MISSING ${i.on-i.akt}</b>`;
 function render(){const u=S.user,adm=u.role==='admin';
  const nav=[['dash','📊','Dashboard'],['opname','📋','Stok Opname'],...(adm?[['user','👥','Kelola User'],['admin','⬆️','Upload & Log']]:[]),['pass','🔑','Ganti password']];
- app.innerHTML=`<aside><div class="logo">📦 WOW Lady<br><small>Inventory Control v11</small></div>${nav.map(([k,i,n])=>`<button data-a="nav" data-id="${k}" class="${tab===k?'on':''}">${i} ${n}</button>`).join('')}<button data-a="out">🚪 Keluar</button></aside><div class="page"><header><button data-a="menu">☰</button><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${G.map(g=>`<option value="${g}" ${g===gud?'selected':''}>Gudang ${g}</option>`).join('')}</select><small id="antre"></small><button class="ghost" data-a="reload">⟳</button><button class="ghost" data-a="full">⛶</button><span class="me">👤 ${esc(u.nama)} · ${esc(u.role)}</span></header><div id="body"></div></div>`;
+ app.innerHTML=`<aside><div class="logo">📦 WOW Lady<br><small>Inventory Control v12</small></div>${nav.map(([k,i,n])=>`<button data-a="nav" data-id="${k}" class="${tab===k?'on':''}">${i} ${n}</button>`).join('')}<button data-a="out">🚪 Keluar</button></aside><div class="page"><header><button data-a="menu">☰</button><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${G.map(g=>`<option value="${g}" ${g===gud?'selected':''}>Gudang ${g}</option>`).join('')}</select><small id="antre"></small><button class="ghost" data-a="reload">⟳</button><button class="ghost" data-a="full">⛶</button><span class="me">👤 ${esc(u.nama)} · ${esc(u.role)}</span></header><div id="body"></div></div>`;
  $('#g').onchange=e=>{gud=e.target.value;open='';load().then(()=>tab==='admin'&&adminView());};
  if(tab==='dash')return dash();
  if(tab==='user')return userView();
