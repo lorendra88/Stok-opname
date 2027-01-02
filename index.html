@@ -76,10 +76,11 @@ function items(){const m=new Map,get=(sku,rak)=>{const k=sku+'|'+rak;if(!m.has(k
 const cocokF=(i,k)=>!k||(k==='upload hari ini'?!!i.tgl&&day(i.tgl)===day(Date.now()):k==='perlu adjust'?i.n&&i.st!=='cocok'&&!i.adj:k==='sudah adjust'?!!i.adj:i.st===k);
 const label=i=>i.st==='belum'?'Belum dihitung':i.st==='cocok'?'<b class="k">Cocok</b>':i.st==='over'?`<b class="o">OVER ${i.akt-i.on}</b>`:`<b class="m">MISSING ${i.on-i.akt}</b>`;
 function render(){const u=S.user,adm=u.role==='admin';
- const nav=[['dash','📊','Dashboard'],['opname','📋','Stok Opname'],...(adm?[['user','👥','Kelola User'],['admin','⬆️','Upload & Log']]:[]),['pass','🔑','Ganti password']];
- app.innerHTML=`<aside><div class="logo">📦 WOW Lady<br><small>Inventory Control v15</small></div>${nav.map(([k,i,n])=>`<button data-a="nav" data-id="${k}" class="${tab===k?'on':''}">${i} ${n}</button>`).join('')}<button data-a="install">📲 Install aplikasi</button><button data-a="out">🚪 Keluar</button></aside><div class="page"><header><button data-a="menu">☰</button><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${G.map(g=>`<option value="${g}" ${g===gud?'selected':''}>Gudang ${g}</option>`).join('')}</select><small id="antre"></small><button class="ghost" data-a="reload">⟳</button><button class="ghost" data-a="full">⛶</button><span class="me">👤 ${esc(u.nama)} · ${esc(u.role)}</span></header><div id="body"></div></div>`;
+ const nav=[['dash','📊','Dashboard'],['opname','📋','Stok Opname'],...(adm?[['ppic','🚢','PPIC / Order'],['user','👥','Kelola User'],['admin','⬆️','Upload & Log']]:[]),['pass','🔑','Ganti password']];
+ app.innerHTML=`<aside><div class="logo">📦 WOW Lady<br><small>Inventory Control v17</small></div>${nav.map(([k,i,n])=>`<button data-a="nav" data-id="${k}" class="${tab===k?'on':''}">${i} ${n}</button>`).join('')}<button data-a="install">📲 Install aplikasi</button><button data-a="out">🚪 Keluar</button></aside><div class="page"><header><button data-a="menu">☰</button><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${G.map(g=>`<option value="${g}" ${g===gud?'selected':''}>Gudang ${g}</option>`).join('')}</select><small id="antre"></small><button class="ghost" data-a="reload">⟳</button><button class="ghost" data-a="full">⛶</button><span class="me">👤 ${esc(u.nama)} · ${esc(u.role)}</span></header><div id="body"></div></div>`;
  $('#g').onchange=e=>{gud=e.target.value;open='';load().then(()=>tab==='admin'&&adminView());};
  if(tab==='dash')return dash();
+ if(tab==='ppic')return ppicView();
  if(tab==='user')return userView();
  if(tab==='admin')return adminView();
  badge();
@@ -116,6 +117,7 @@ function dash(){const all=items(),n=k=>all.filter(i=>i.st===k).length,sum=(a,fn)
  <div class="card"><b>Hitungan per orang</b>${Object.entries(orang).sort((a,b)=>b[1]-a[1]).map(([k,v])=>bar(k,v,Math.max(...Object.values(orang)),'#3b2fd9')).join('')||'<p>Belum ada hitungan</p>'}</div></div>
  <div class="card"><b>↔ Perpindahan rak</b>${(D.pindah||[]).slice(-20).reverse().map(x=>`<p>${esc(x.sku)} · ${esc(jejak(x))}</p>`).join('')||'<p>Belum ada</p>'}</div>
  <div class="card"><b>Selisih terbesar</b>${top.map(i=>`<p>${esc(i.sku)} · Rak ${esc(i.rak)} · ${label(i)}</p>`).join('')||'<p>Belum ada selisih</p>'}</div>`;
+ if(S.user.role==='admin'&&navigator.onLine)peringatan();
  $('#cari').onkeydown=e=>{if(e.key==='Enter'){q=e.target.value;f='';tab='opname';render();}};}
 let per=false,kerja='';
 const hariIni=()=>new Date().toLocaleDateString('sv-SE');
@@ -124,6 +126,33 @@ function total(a){const on=a.reduce((t,i)=>t+i.on,0),akt=a.reduce((t,i)=>t+i.akt
  return{on,akt,n,r:a.length,sel:n?akt-on:'',teks:!n?'Belum dihitung':label({st:akt<on?'missing':akt>on?'over':'cocok',on,akt})+(n<a.length?` <small>(sementara, ${n}/${a.length} rak)</small>`:'')};}
 const jejak=p=>`${p.dari} → ${p.ke} (${p.username}, ${when(p.waktu)})`;
 const riwayat=i=>(D.pindah||[]).filter(p=>String(p.sku)===i.sku&&(p.ke===i.rak||p.dari===i.rak));
+let P=null,batas=5,lead=3,pf='perlu',pq='';
+function hitungPPIC(){const m={};Object.entries(P.stok).forEach(([k,v])=>m[k]={sku:k,stok:v,jual:0,hari:30,otw:0});
+ P.ppic.forEach(x=>{const k=String(x.sku).trim().toUpperCase();const o=m[k]||(m[k]={sku:k,stok:0});o.jual=Number(x.jual);o.hari=Number(x.hari);o.otw=Number(x.otw);});
+ return Object.values(m).map(o=>{o.bln=o.jual*30/o.hari;o.cukup=o.bln?Math.max(0,o.stok)/o.bln:Infinity;
+  o.st=!o.bln?'TANPA PENJUALAN':o.cukup>=batas?'AMAN':(o.stok+o.otw)/o.bln>=batas?'SUDAH DIPESAN':'ORDER';
+  o.saran=o.st==='ORDER'?Math.max(0,Math.ceil(o.bln*(batas+lead)-o.stok-o.otw)):0;return o;}).sort((a,b)=>a.cukup-b.cukup||b.bln-a.bln);}
+const perlu=o=>o.st==='ORDER';
+const lama=c=>{if(c===Infinity)return'-';const d=Math.floor(c*30+1e-6);return`${Math.floor(d/30)} bulan ${d%30} hari`;};
+async function peringatan(){try{const r=await(await fetch(API,{method:'POST',body:JSON.stringify({action:'ppic',token:S.token})})).json();if(!r.ok||!r.ppic.length)return;P=r;
+ const n=hitungPPIC().filter(perlu).length;if(n&&tab==='dash'&&!$('#warn'))$('#body').insertAdjacentHTML('afterbegin',`<div class="card" id="warn" style="border-left-color:#e0404f"><b class="m">⚠️ ${n} SKU stoknya di bawah ${batas} bulan</b><br><button data-a="nav" data-id="ppic">Lihat dan order ke China</button></div>`);}catch(e){}}
+async function ppicView(){P=await api('ppic');
+ $('#body').innerHTML=`<h1>PPIC / Order China</h1><div class="card"><b>Upload penjualan (semua SKU)</b><div class="bar"><button data-a="tplp">Download template</button><label>Periode <select id="hari"><option value="30">30 hari</option><option value="15">15 hari</option></select></label><input type="file" id="jualan" accept=".csv"></div><small>Upload on hand terakhir: ${G.map(g=>`${g}: ${P.tgl[g]?when(P.tgl[g]):'belum ada tanggal'}`).join(' · ')}</small></div>
+ <div class="bar"><label>Batas aman (bulan) <input id="bt" type="number" min="1" value="${batas}" style="width:80px"></label><label>Lama kirim (bulan) <input id="ld" type="number" min="0" value="${lead}" style="width:80px"></label><input id="pq" placeholder="Cari SKU" value="${esc(pq)}"><select id="pf">${[['perlu','Perlu order'],['','Semua'],['ORDER','Order'],['SUDAH DIPESAN','Sudah dipesan'],['AMAN','Aman'],['TANPA PENJUALAN','Tanpa penjualan']].map(([k,t])=>`<option value="${k}" ${k===pf?'selected':''}>${t}</option>`).join('')}</select><button data-a="csvp">Download CSV</button></div><div id="pl"></div>`;
+ $('#bt').onchange=e=>{batas=Number(e.target.value)||5;ppicList();};$('#ld').onchange=e=>{lead=Number(e.target.value)||0;ppicList();};$('#pq').oninput=e=>{pq=e.target.value;ppicList();};$('#pf').onchange=e=>{pf=e.target.value;ppicList();};$('#jualan').onchange=e=>jual(e.target.files[0]);ppicList();}
+function ppicList(){if(!P.ppic.length)return $('#pl').innerHTML='<p>Belum ada data penjualan. Upload dulu.</p>';
+ const all=hitungPPIC(),a=all.filter(o=>o.sku.includes(pq.toUpperCase())&&(pf==='perlu'?perlu(o):!pf||o.st===pf)),w={ORDER:'m',AMAN:'k'};
+ $('#pl').innerHTML=`<p><b class="m">Perlu order ${all.filter(o=>o.st==='ORDER').length}</b> · tampil ${Math.min(a.length,200)} dari ${a.length} SKU</p>${a.slice(0,200).map(o=>`<div class="card"><b>${esc(o.sku)}</b> · <b class="${w[o.st]||''}">${o.st}</b><div class="num"><div>Total stok<b>${o.stok}</b></div><div>Jual / bulan<b>${Math.round(o.bln)}</b></div><div>Cukup untuk<b>${lama(o.cukup)}</b></div></div>Sedang dipesan ${o.otw} · <b>Saran order ${o.saran}</b></div>`).join('')}`;}
+async function jual(file){const [h,...r]=parseCSV((await file.text()).replace(/^\uFEFF/,'')),col=re=>h.findIndex(x=>re.test(x.trim()));
+ const s=col(/^sku/i),j=col(/jkt|jakarta/i),y=col(/sby|surabaya/i),o=col(/pesan|otw/i);
+ if(s<0||(j<0&&y<0))return say('Kolom wajib: SKU, Penjualan JKT, Penjualan SBY');
+ const m={},salah=[],angka=(x,k,n)=>{const t=k<0?'':String(x[k]??'').trim();if(t&&!/^(\d+|\d{1,3}([.,]\d{3})+)$/.test(t))salah.push(n+2);return Number(t.replace(/[.,]/g,''))||0;};
+ r.forEach((x,n)=>{const sku=String(x[s]??'').trim().toUpperCase();if(!sku)return;const i=m[sku]||(m[sku]={sku,jual:0,otw:0});i.jual+=angka(x,j,n)+angka(x,y,n);i.otw+=angka(x,o,n);});
+ const items=Object.values(m),hari=Number($('#hari').value);
+ if(salah.length)return say('Angka salah di baris '+salah.slice(0,8).join(', '));
+ if(!items.length||!confirm(`${items.length} SKU, penjualan ${hari} hari. Data penjualan lama akan diganti. Lanjut?`))return;
+ await api('ppic',{items,hari});await ppicView();say('Penjualan tersimpan');}
+function unduh(nama,baris){const c=v=>'"'+String(v).replace(/^(?!-?\d+$)[=+\-@]/,' $&').replace(/"/g,'""')+'"',l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\uFEFF'+baris.map(b=>b.map(c).join(',')).join('\n')]));l.download=nama;l.click();}
 function list(){info();const all=items(),t=q.toLowerCase(),a=all.filter(i=>(i.sku+' '+i.rak).toLowerCase().includes(t)&&cocokF(i,f)&&(!tgl||t||i.h.some(x=>x.status==='AKTIF'&&day(x.waktu)===tgl)));
  const tot={};all.forEach(i=>{const x=tot[i.sku]||(tot[i.sku]=[0,0,0]);x[0]+=i.on;x[1]+=i.akt;x[2]++;});
  if(per){const sk=[...new Set(a.map(i=>i.sku))];
@@ -215,6 +244,8 @@ app.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=
  if(a==='pindah'){const i=items().find(x=>x.k===card.dataset.k);if(box().some(x=>x.gudang===gud&&x.sku===i.sku))return say('Tunggu sampai Semua terkirim dulu');
   const ke=(prompt(`Pindahkan ${i.sku} dari rak ${i.rak} ke rak:`)||'').trim().toUpperCase();if(!ke||ke===i.rak||!confirm(`${i.sku}: ${i.rak} → ${ke}?`))return;
   await api('pindah',{gudang:gud,sku:i.sku,dari:i.rak,ke});D=await api('data',{gudang:gud});cache(gud,D);open='';q=i.sku;render();say(`Dipindah ${i.rak} → ${ke}`);}
+ if(a==='tplp')unduh('template-penjualan.csv',[['SKU','Penjualan JKT','Penjualan SBY','Sedang Dipesan'],...Object.keys(P.stok).sort().map(k=>[k,'','',''])]);
+ if(a==='csvp')unduh('ppic-order.csv',[['SKU','Total Stok','Terjual per Bulan','Cukup Untuk','Sedang Dipesan','Saran Order','Status'],...hitungPPIC().map(o=>[o.sku,o.stok,Math.round(o.bln),lama(o.cukup),o.otw,o.saran,o.st])]);
  if(a==='add')add();
  if(a==='save'){const i=items().find(x=>x.k===card.dataset.k),qty=card.querySelector('.qty').value;if(qty==='')return say('Isi qty dulu');
   const rak=card.querySelector('.rak').value.trim().toUpperCase();if(!rak||!/^\d+$/.test(qty))return say('Rak wajib, qty angka bulat');
