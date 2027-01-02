@@ -77,7 +77,7 @@ const cocokF=(i,k)=>!k||(k==='upload hari ini'?!!i.tgl&&day(i.tgl)===day(Date.no
 const label=i=>i.st==='belum'?'Belum dihitung':i.st==='cocok'?'<b class="k">Cocok</b>':i.st==='over'?`<b class="o">OVER ${i.akt-i.on}</b>`:`<b class="m">MISSING ${i.on-i.akt}</b>`;
 function render(){const u=S.user,adm=u.role==='admin';
  const nav=[['dash','📊','Dashboard'],['opname','📋','Stok Opname'],...(adm?[['ppic','🚢','PPIC / Order'],['user','👥','Kelola User'],['admin','⬆️','Upload & Log']]:[]),['pass','🔑','Ganti password']];
- app.innerHTML=`<aside><div class="logo">📦 WOW Lady<br><small>Inventory Control v17</small></div>${nav.map(([k,i,n])=>`<button data-a="nav" data-id="${k}" class="${tab===k?'on':''}">${i} ${n}</button>`).join('')}<button data-a="install">📲 Install aplikasi</button><button data-a="out">🚪 Keluar</button></aside><div class="page"><header><button data-a="menu">☰</button><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${G.map(g=>`<option value="${g}" ${g===gud?'selected':''}>Gudang ${g}</option>`).join('')}</select><small id="antre"></small><button class="ghost" data-a="reload">⟳</button><button class="ghost" data-a="full">⛶</button><span class="me">👤 ${esc(u.nama)} · ${esc(u.role)}</span></header><div id="body"></div></div>`;
+ app.innerHTML=`<aside><div class="logo">📦 WOW Lady<br><small>Inventory Control v18</small></div>${nav.map(([k,i,n])=>`<button data-a="nav" data-id="${k}" class="${tab===k?'on':''}">${i} ${n}</button>`).join('')}<button data-a="install">📲 Install aplikasi</button><button data-a="out">🚪 Keluar</button></aside><div class="page"><header><button data-a="menu">☰</button><select id="g" ${adm||u.gudang==='ALL'?'':'disabled'}>${G.map(g=>`<option value="${g}" ${g===gud?'selected':''}>Gudang ${g}</option>`).join('')}</select><small id="antre"></small><button class="ghost" data-a="reload">⟳</button><button class="ghost" data-a="full">⛶</button><span class="me">👤 ${esc(u.nama)} · ${esc(u.role)}</span></header><div id="body"></div></div>`;
  $('#g').onchange=e=>{gud=e.target.value;open='';load().then(()=>tab==='admin'&&adminView());};
  if(tab==='dash')return dash();
  if(tab==='ppic')return ppicView();
@@ -174,7 +174,7 @@ async function upload(file){const [h,...r]=parseCSV((await file.text()).replace(
  if(!items.length)return say('Tidak ada baris untuk gudang '+gud);
  const key=i=>(i.sku+'|'+i.rak).toUpperCase(),ada=new Set(items.map(key)),penuh=$('#mode').value==='penuh',sk=new Set(items.map(i=>i.sku.toUpperCase())),nol=D.stok.filter(i=>Number(i.onhand)&&!ada.has(key(i))&&(penuh||sk.has(String(i.sku).toUpperCase()))).length;
  if(!confirm(`${penuh?'GANTI SEMUA':'UPDATE SEBAGIAN'} - Gudang ${gud}: ${items.length} baris di file (${items.filter(i=>!i.onhand).length} qty kosong/0). ${nol} baris yang tidak ada di file akan jadi 0. Lanjut?`))return;
- await api('upload',{gudang:gud,items,penuh});await load();say('Upload berhasil');}
+ await api('upload',{gudang:gud,items,penuh});await load();alert('Upload berhasil');}
 async function impor(file){const [h,...r]=parseCSV((await file.text()).replace(/^\uFEFF/,''));
  const col=re=>h.findIndex(x=>re.test(x.trim())),s=col(/^sku/i),k=col(/rak/i),o=col(/aktual/i);
  if(s<0||k<0||o<0)return say('Kolom wajib: SKU, No Rak, Qty Aktual');
@@ -186,11 +186,33 @@ async function impor(file){const [h,...r]=parseCSV((await file.text()).replace(/
  const baru=items.filter(i=>!m.has(key(i))).length,sudah=items.filter(i=>m.get(key(i))?.n).length;
  if(!confirm(`Gudang ${gud}: ${items.length} hitungan. ${baru} SKU/rak tidak ada di on hand. ${sudah} sudah punya hitungan (isian dari aplikasi akan DIJUMLAH, upload lama diganti). Lanjut?`))return;
  await api('impor',{gudang:gud,items});await load();tab='opname';render();say('Hasil masuk');}
+async function semua(file){const penuh=$('#mode').value==='penuh',[h,...r]=parseCSV((await file.text()).replace(/^\uFEFF/,''));
+ const col=re=>h.findIndex(x=>re.test(x.trim())),s=col(/^(sku|kode)/i),k=col(/rak|rack|bin/i),o=col(/on.?hand|^qty$|stok/i),l=col(/^(lokasi|location|gudang)/i);
+ if(l<0||s<0||k<0||o<0)return say('Kolom wajib: Lokasi, SKU, No Rak, Qty On Hand');
+ const cocok={TM:/\bTM\b/i,'21':/\b21\b/,SBY:/\bSBY\b|surabaya/i},per={TM:[],'21':[],SBY:[]},salah=[];
+ r.forEach((x,n)=>{const sku=String(x[s]??'').trim();if(!sku)return;const g=G.filter(g=>cocok[g].test(x[l]||'')),t=String(x[o]??'').trim();
+  if(g.length!==1||(t&&!/^-?(\d+|\d{1,3}([.,]\d{3})+)$/.test(t)))return salah.push(n+2);
+  per[g[0]].push({sku,rak:(x[k]||'-').trim().toUpperCase(),onhand:Number(t.replace(/[.,]/g,''))});});
+ if(salah.length)return say('Lokasi atau qty salah di baris '+salah.slice(0,8).join(', ')+'. Tidak ada yang diupload.');
+ const isi=G.filter(g=>per[g].length);if(!isi.length)return say('File kosong');
+ const key=i=>(i.sku+'|'+i.rak).toUpperCase(),info=[];
+ for(const g of G){if(!per[g].length){info.push(`${g}: tidak ada di file, tidak diubah`);continue;}
+  const d=await api('data',{gudang:g}),ada=new Set(per[g].map(key)),sk=new Set(per[g].map(i=>i.sku.toUpperCase()));
+  const nol=d.stok.filter(i=>Number(i.onhand)&&!ada.has(key(i))&&(penuh||sk.has(String(i.sku).toUpperCase()))).length;
+  info.push(`${g}: ${per[g].length} baris, ${nol} akan jadi 0`);}
+ if(!confirm(`${penuh?'GANTI SEMUA':'UPDATE SEBAGIAN'}\n\n${info.join('\n')}\n\nLanjut?`))return;
+ const sudah=[];try{for(const g of isi){await api('upload',{gudang:g,items:per[g],penuh});sudah.push(g);}}
+ catch(e){return say(`Berhenti. Berhasil: ${sudah.join(', ')||'belum ada'}. Upload ulang file yang sama.`);}
+ await load();alert('Upload berhasil: '+sudah.join(', '));}
+async function templateSemua(){const baris=[['Lokasi','SKU','No Rak','Qty On Hand']];
+ for(const g of G){const d=await api('data',{gudang:g});d.stok.forEach(x=>baris.push([g,x.sku,x.rak,'']));}
+ unduh('template-onhand-semua.csv',baris);say('Template diunduh');}
 async function adminView(){const r=await api('log');U=r.users;
- $('#body').innerHTML=`<div class="card"><b>Upload on hand gudang ${gud}</b><br><button data-a="tpl">Download template</button> <select id="mode"><option value="">Update sebagian: hanya SKU di file</option><option value="penuh">Ganti semua: yang tidak ada jadi 0</option></select> <input type="file" id="file" accept=".csv"><br><button data-a="new">Mulai opname baru (${gud})</button></div>
+ $('#body').innerHTML=`<div class="card"><b>Upload on hand gudang ${gud}</b><br><button data-a="tpl">Download template</button> <select id="mode"><option value="">Update sebagian: hanya SKU di file</option><option value="penuh">Ganti semua: yang tidak ada jadi 0</option></select> <input type="file" id="file" accept=".csv"><br><b>Semua gudang (1 file)</b><br><button data-a="tpls">Template semua gudang</button> <input type="file" id="filesemua" accept=".csv"><br><button data-a="new">Mulai opname baru (${gud})</button></div>
  <div class="card"><b>Upload hasil hitung gudang ${gud}</b><br><button data-a="tplh">Download template hasil</button> <input type="file" id="hasil" accept=".csv"></div>
  <div class="card"><b>Log aktivitas (200 terakhir)</b>${r.log.map(x=>`<p><small>${esc(isNaN(new Date(x.waktu))?x.waktu:when(x.waktu))} · ${esc(x.username)} · ${esc(x.aksi)} ${esc(x.detail)}</small></p>`).join('')}</div>`;
  $('#file').onchange=e=>upload(e.target.files[0]);
+ $('#filesemua').onchange=e=>semua(e.target.files[0]);
  $('#hasil').onchange=e=>impor(e.target.files[0]);
 }
 async function userView(edit){U=(await api('log')).users;
@@ -246,6 +268,7 @@ app.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=
   await api('pindah',{gudang:gud,sku:i.sku,dari:i.rak,ke});D=await api('data',{gudang:gud});cache(gud,D);open='';q=i.sku;render();say(`Dipindah ${i.rak} → ${ke}`);}
  if(a==='tplp')unduh('template-penjualan.csv',[['SKU','Penjualan JKT','Penjualan SBY','Sedang Dipesan'],...Object.keys(P.stok).sort().map(k=>[k,'','',''])]);
  if(a==='csvp')unduh('ppic-order.csv',[['SKU','Total Stok','Terjual per Bulan','Cukup Untuk','Sedang Dipesan','Saran Order','Status'],...hitungPPIC().map(o=>[o.sku,o.stok,Math.round(o.bln),lama(o.cukup),o.otw,o.saran,o.st])]);
+ if(a==='tpls')templateSemua();
  if(a==='add')add();
  if(a==='save'){const i=items().find(x=>x.k===card.dataset.k),qty=card.querySelector('.qty').value;if(qty==='')return say('Isi qty dulu');
   const rak=card.querySelector('.rak').value.trim().toUpperCase();if(!rak||!/^\d+$/.test(qty))return say('Rak wajib, qty angka bulat');
